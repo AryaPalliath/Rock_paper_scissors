@@ -1,0 +1,112 @@
+import random
+from collections import defaultdict, Counter
+
+# Strategy patterns for different opponents
+def player(prev_play, opponent_history=[]):
+    if prev_play != "":
+        opponent_history.append(prev_play)
+    
+    # For the first move or very short history
+    if not opponent_history:
+        return random.choice(["R", "P", "S"])
+    
+    # Strategy 1: Counter common patterns (for mrugesh, quincy)
+    if len(opponent_history) >= 4:
+        # Look for repeated patterns
+        last_four = "".join(opponent_history[-4:])
+        
+        # Counter cyclic patterns (like quincy)
+        if len(opponent_history) >= 5:
+            pattern = "".join(opponent_history[-5:])
+            if pattern in ["RPPRS", "PPRPR", "PRPRP", "RPRPS"]:  # Quincy-like patterns
+                return counter_move(opponent_history[-1])
+        
+        # Counter mrugesh who plays counter to our most common move
+        if len(opponent_history) >= 10:
+            my_last_ten = ["R", "P", "S"][:min(10, len(opponent_history))]
+            most_common = Counter(my_last_ten).most_common(1)[0][0]
+            expected_play = counter_move(most_common)
+            return counter_move(expected_play)
+    
+    # Strategy 2: Markov chain prediction (for kris, abbey)
+    if len(opponent_history) >= 3:
+        # Build transition probabilities based on last 2 moves
+        transitions = build_transitions(opponent_history)
+        last_two = "".join(opponent_history[-2:]) if len(opponent_history) >= 2 else opponent_history[-1]
+        
+        if last_two in transitions:
+            next_move_probs = transitions[last_two]
+            predicted_move = max(next_move_probs, key=next_move_probs.get)
+            return counter_move(predicted_move)
+    
+    # Strategy 3: Counter the most frequent move in recent history
+    if len(opponent_history) >= 6:
+        recent_moves = opponent_history[-6:]
+        most_common_recent = Counter(recent_moves).most_common(1)[0][0]
+        return counter_move(most_common_recent)
+    
+    # Fallback: Counter the overall most common move
+    if len(opponent_history) >= 10:
+        most_common = Counter(opponent_history).most_common(1)[0][0]
+        return counter_move(most_common)
+    
+    # Default: Play randomly but with slight bias against rock
+    return random.choice(["P", "P", "S", "R"])  # Slight preference for paper
+
+def counter_move(move):
+    """Returns the move that beats the given move"""
+    if move == "R":
+        return "P"
+    elif move == "P":
+        return "S"
+    elif move == "S":
+        return "R"
+    else:
+        return random.choice(["R", "P", "S"])
+
+def build_transitions(history):
+    """Build Markov transition probabilities from history"""
+    transitions = defaultdict(lambda: defaultdict(int))
+    
+    for i in range(len(history) - 2):
+        state = "".join(history[i:i+2])
+        next_move = history[i+2]
+        transitions[state][next_move] += 1
+    
+    # Converts counts to probabilities
+    for state in transitions:
+        total = sum(transitions[state].values())
+        for move in transitions[state]:
+            transitions[state][move] /= total
+    
+    return transitions
+
+
+def adaptive_player(prev_play, opponent_history=[]):
+    if prev_play:
+        opponent_history.append(prev_play)
+    
+    if len(opponent_history) < 3:
+        return random.choice(["R", "P", "S"])
+    
+    # Simple pattern detection
+    last_move = opponent_history[-1]
+    
+    # If opponent repeats moves, counter their most common pattern
+    if len(set(opponent_history[-3:])) == 1:  # Same move 3 times in a row
+        return counter_move(last_move)
+    
+    # Counter cyclic patterns (common in programmed opponents)
+    if len(opponent_history) >= 4:
+        if (opponent_history[-1] == opponent_history[-3] and 
+            opponent_history[-2] == opponent_history[-4]):
+            # Detected ABAB pattern
+            return counter_move(opponent_history[-2])  # Counter the expected next move
+    
+    # Fall back to countering most frequent recent move
+    if len(opponent_history) >= 5:
+        recent = opponent_history[-5:]
+        most_frequent = max(set(recent), key=recent.count)
+        return counter_move(most_frequent)
+    
+    return counter_move(last_move)
